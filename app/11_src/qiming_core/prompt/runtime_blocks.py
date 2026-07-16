@@ -17,6 +17,11 @@ DEFAULT_PRESET: dict[str, Any] = {
     "turn_count": 1,
     "time_since_last_chat": None,
     "time_since_last_chat_human": "第一次聊天",
+    "current_datetime_iso": "",
+    "current_date": "",
+    "current_time": "",
+    "current_weekday": "",
+    "last_chat_at_iso": None,
 }
 
 
@@ -111,6 +116,20 @@ def render_runtime_blocks(context: RuntimeContext) -> str:
 
     sections = [
         "# 运行时状态面板",
+        "",
+        "## 本轮时间锚点（高优先级事实）",
+        _json_block(
+            {
+                "current_datetime_iso": context.preset.get("current_datetime_iso"),
+                "current_date": context.preset.get("current_date"),
+                "current_time": context.preset.get("current_time"),
+                "current_weekday": context.preset.get("current_weekday"),
+                "last_chat_at_iso": context.preset.get("last_chat_at_iso"),
+                "time_since_last_chat_human": context.preset.get("time_since_last_chat_human"),
+                "timezone": context.preset.get("timezone", "UTC+8"),
+            }
+        ),
+        "时间规则：涉及‘现在/今天/昨天/几天前/几点’时，只能以上述时间锚点为准。历史消息和记忆中的相对时间是当时的话，不代表本轮现在；冲突时忽略历史说法。",
         "",
         "## 当前用户",
         _json_block({"user_id": context.user_id, "username": context.username}),

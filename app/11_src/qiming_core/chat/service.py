@@ -146,7 +146,11 @@ class ChatService:
             content=message,
         )
 
-        preset = self.preset_service.compute(user_id, conversation_id)
+        preset = self.preset_service.compute(
+            user_id,
+            conversation_id,
+            current_message_id=str(user_record["message_id"]),
+        )
         runtime_context = RuntimeContext(
             user_id=user_id,
             username=username,

@@ -8,6 +8,9 @@ from qiming_core.storage.conversation_store import ConversationStore
 from qiming_core.utils.time import china_now, humanize_minutes, local_time_bucket, parse_datetime
 
 
+WEEKDAY_NAMES = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+
+
 @dataclass(frozen=True)
 class SessionPreset:
     recent_self_disclosure_rate: float
@@ -17,6 +20,11 @@ class SessionPreset:
     turn_count: int
     time_since_last_chat: int | None
     time_since_last_chat_human: str
+    current_datetime_iso: str
+    current_date: str
+    current_time: str
+    current_weekday: str
+    last_chat_at_iso: str | None
     recent_self_disclosure_count_in_last_5: int = 0
     recent_self_disclosure_window_size: int = 0
     relationship_stage_judge: str = "A"
@@ -34,15 +42,24 @@ class PresetService:
     def __init__(self, conversation_store: ConversationStore | None = None):
         self.conversation_store = conversation_store or ConversationStore()
 
-    def compute(self, user_id: str, conversation_id: str) -> SessionPreset:
+    def compute(
+        self,
+        user_id: str,
+        conversation_id: str,
+        current_message_id: str | None = None,
+    ) -> SessionPreset:
         current_messages = self.conversation_store.read_messages(user_id, conversation_id)
         all_messages = self.conversation_store.read_all_user_messages(user_id)
+        now = china_now()
 
         disclosure_count, window_size, disclosure_rate = self._self_disclosure_stats(current_messages)
         last_stage = self._last_relationship_stage(current_messages) or self._last_relationship_stage(all_messages) or "A"
         duration_min = self._conversation_duration_min(current_messages)
         turn_count = sum(1 for row in current_messages if row.get("role") == "user")
-        time_since = self._time_since_last_chat(user_id, conversation_id)
+        if current_message_id is None and current_messages:
+            current_message_id = str(current_messages[-1].get("message_id") or "") or None
+        last_chat_at = self._last_chat_at(user_id, current_message_id)
+        time_since = None if last_chat_at is None else max(0, int((now - last_chat_at).total_seconds() / 60))
 
         return SessionPreset(
             recent_self_disclosure_rate=disclosure_rate,
@@ -52,10 +69,15 @@ class PresetService:
             relationship_stage_judge=last_stage,
             conversation_duration_min=duration_min,
             conversation_duration_human=humanize_minutes(duration_min),
-            local_time_bucket=local_time_bucket(),
+            local_time_bucket=local_time_bucket(now),
             turn_count=turn_count,
             time_since_last_chat=time_since,
             time_since_last_chat_human=humanize_minutes(time_since),
+            current_datetime_iso=now.isoformat(),
+            current_date=now.strftime("%Y-%m-%d"),
+            current_time=now.strftime("%H:%M:%S"),
+            current_weekday=WEEKDAY_NAMES[now.weekday()],
+            last_chat_at_iso=last_chat_at.isoformat() if last_chat_at else None,
         )
 
     def _assistant_state(self, row: dict) -> dict:
@@ -93,12 +115,12 @@ class PresetService:
             return 0
         return max(0, int((china_now() - first).total_seconds() / 60))
 
-    def _time_since_last_chat(self, user_id: str, conversation_id: str) -> int | None:
-        last_time_text = self.conversation_store.last_message_time(user_id, exclude_conversation_id=conversation_id)
-        last_time = parse_datetime(last_time_text)
-        if not last_time:
-            return None
-        return max(0, int((china_now() - last_time).total_seconds() / 60))
+    def _last_chat_at(self, user_id: str, current_message_id: str | None):
+        last_time_text = self.conversation_store.last_message_time(
+            user_id,
+            exclude_message_id=current_message_id,
+        )
+        return parse_datetime(last_time_text)
 
 
 def main() -> None:

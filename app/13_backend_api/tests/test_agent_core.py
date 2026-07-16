@@ -6,6 +6,7 @@ import asyncio
 from qiming_core.chat.service import ChatService
 from qiming_core.chat.crisis_guard import CrisisGuard
 from qiming_core.chat.context_budget import ContextBudget, ContextBudgetManager
+from qiming_core.chat.preset import PresetService
 from qiming_core.memory.heartbeat import HeartbeatService
 from qiming_core.model.json_repair import parse_c0_text
 from qiming_core.prompt.runtime_blocks import RuntimeContext, render_runtime_blocks
@@ -326,6 +327,9 @@ def test_server_brain_can_patch_source_with_version(runtime_tmp):
     assert result["version_id"].startswith("filever_")
     assert target.read_text(encoding="utf-8") == "VALUE = 1\n"
     target.unlink()
+    lock_path = target.with_name(f"{target.name}.lock")
+    if lock_path.exists():
+        lock_path.unlink()
 
 
 def test_web_request_rejects_private_network(runtime_tmp):
@@ -499,6 +503,58 @@ def test_runtime_prompt_exposes_every_registered_tool():
 
     for tool_name in registry.names():
         assert tool_name in rendered
+
+
+def test_time_since_last_chat_uses_previous_message_in_same_conversation(runtime_tmp, monkeypatch):
+    import qiming_core.chat.preset as preset_module
+    import qiming_core.storage.conversation_store as conversation_store_module
+
+    store = ConversationStore()
+    conversation_id = "conv_same"
+    old_time = "2026-07-10T15:30:00+08:00"
+    current_time = "2026-07-16T16:00:00+08:00"
+
+    monkeypatch.setattr(conversation_store_module, "iso_now", lambda: old_time)
+    store.append_message(user_id="usr_test", conversation_id=conversation_id, role="user", content="old message")
+    store.append_message(user_id="usr_test", conversation_id=conversation_id, role="assistant", content="old reply")
+
+    monkeypatch.setattr(conversation_store_module, "iso_now", lambda: current_time)
+    current = store.append_message(user_id="usr_test", conversation_id=conversation_id, role="user", content="hello again")
+    monkeypatch.setattr(preset_module, "china_now", lambda: preset_module.parse_datetime(current_time))
+
+    preset = PresetService(store).compute(
+        "usr_test",
+        conversation_id,
+        current_message_id=current["message_id"],
+    )
+
+    assert preset.last_chat_at_iso == old_time
+    assert preset.time_since_last_chat == (6 * 24 * 60) + 30
+    assert preset.current_date == "2026-07-16"
+    assert preset.current_time == "16:00:00"
+    assert preset.current_weekday == "星期四"
+
+
+def test_runtime_prompt_marks_absolute_time_as_authoritative():
+    rendered = render_runtime_blocks(
+        RuntimeContext(
+            user_id="usr_test",
+            username="tester",
+            preset={
+                "current_datetime_iso": "2026-07-16T16:00:00+08:00",
+                "current_date": "2026-07-16",
+                "current_time": "16:00:00",
+                "current_weekday": "星期四",
+                "last_chat_at_iso": "2026-07-10T15:30:00+08:00",
+                "time_since_last_chat_human": "6天30分钟",
+                "timezone": "UTC+8",
+            },
+        )
+    )
+
+    assert "本轮时间锚点（高优先级事实）" in rendered
+    assert "历史消息和记忆中的相对时间是当时的话" in rendered
+    assert "2026-07-16T16:00:00+08:00" in rendered
 
 
 def test_context_budget_keeps_target_100_rounds_when_they_fit():

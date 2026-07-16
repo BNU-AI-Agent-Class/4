@@ -13,6 +13,15 @@
       </div>
       <div class="header-right">
         <button
+          class="safety-help-btn"
+          type="button"
+          title="安全与帮助"
+          aria-label="打开安全与帮助"
+          @click="openSafetyHelp"
+        >
+          <ShieldAlertIcon :size="19" aria-hidden="true" />
+        </button>
+        <button
           class="checkin-btn"
           :class="{ active: canCheckin }"
           @click="openCheckin"
@@ -121,10 +130,6 @@
 
     <!-- 输入区域 -->
     <div class="chat-input-area">
-      <button class="crisis-help-btn" type="button" @click="showCrisisHelp" title="查看现实求助方式">
-        <span aria-hidden="true">＋</span>
-        紧急求助
-      </button>
       <div class="input-divider">
         <svg class="star-deco" width="50" height="50" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -220,6 +225,49 @@
       @read="handleNoticeDismiss"
     />
 
+    <Transition name="fade">
+      <div
+        v-if="showSafetyHelp"
+        class="safety-help-overlay"
+        role="presentation"
+        @click.self="showSafetyHelp = false"
+      >
+        <section
+          ref="safetyHelpSheet"
+          class="safety-help-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="safety-help-title"
+          tabindex="-1"
+          @keydown.esc="showSafetyHelp = false"
+        >
+          <div class="safety-help-header">
+            <div>
+              <p class="safety-help-kicker">现实支持</p>
+              <h2 id="safety-help-title">安全与帮助</h2>
+            </div>
+            <button class="safety-help-close" type="button" aria-label="关闭" @click="showSafetyHelp = false">
+              <XIcon :size="20" aria-hidden="true" />
+            </button>
+          </div>
+          <p class="safety-help-intro">查看这里不会触发报警或自动发送消息。需要时，请优先联系一个能来到你身边的人。</p>
+          <button class="safety-action" type="button" @click="copySafetyMessage">
+            <Users :size="20" aria-hidden="true" />
+            <span><strong>联系身边的人</strong><small>复制一段可以直接发出的求助话</small></span>
+          </button>
+          <a class="safety-action" href="tel:12356">
+            <Phone :size="20" aria-hidden="true" />
+            <span><strong>心理援助热线 12356</strong><small>全国统一心理援助热线</small></span>
+          </a>
+          <div class="emergency-actions">
+            <a href="tel:110"><Phone :size="18" aria-hidden="true" /><span>紧急危险 110</span></a>
+            <a href="tel:120"><Phone :size="18" aria-hidden="true" /><span>医疗急救 120</span></a>
+          </div>
+          <p class="safety-help-boundary">启明可以陪你把下一步说清楚，但不能替代现实中的紧急帮助。</p>
+        </section>
+      </div>
+    </Transition>
+
   </div>
 </template>
 
@@ -237,6 +285,7 @@ import PromptDialog from '../components/PromptDialog.vue'
 import CheckinDialog from '../components/CheckinDialog.vue'
 import NoticePopup from '../components/NoticePopup.vue'
 import NoticeInbox from '../components/NoticeInbox.vue'
+import { Phone, ShieldAlert as ShieldAlertIcon, Users, X as XIcon } from 'lucide-vue-next'
 import { resolveStaticUrl } from '../utils/url'
 import { formatShanghaiChatTimestamp, getShanghaiHour, getShanghaiIsoTimestamp } from '../utils/datetime'
 
@@ -254,6 +303,8 @@ const loading = ref(false)
 const isTyping = ref(false)
 const isStreaming = ref(false)
 const showMenu = ref(false)
+const showSafetyHelp = ref(false)
+const safetyHelpSheet = ref(null)
 const messagesContainer = ref(null)
 const inputElement = ref(null)
 const imageInput = ref(null)
@@ -356,160 +407,16 @@ const normalizeSegment = (content) => {
   return String(content).replace(/。\s*$/, '')
 }
 
-const toolStatusMessages = (status) => {
-  const toolName = status?.tool_name || ''
-  const raw = status?.ui_status || status?.reason || toolName || ''
-  const state = status?.status || ''
-
-  if (toolName === 'prompt.patch_request') {
-    if (state === 'completed' || state === 'applied') {
-      return [
-        '这条自我调整已经写进分支了。',
-        '我把这次变化留下了 before / after 痕迹。',
-        '下次再聊时，我会带着这点新理解回来。'
-      ]
-    }
-    if (state === 'running') {
-      return [
-        '子代理正在翻看对应的自我设定。',
-        '它在把这次变化压成一个小补丁。',
-        '安全边界也会一起检查。'
-      ]
-    }
-    if (state === 'failed' || state === 'skipped' || state === 'rejected') {
-      return [
-        '这次自我调整没有写进去。',
-        status?.skip_reason || status?.error || '后台觉得这次变化还不适合沉淀。',
-        '我会先把它当作这轮对话里的临时理解。'
-      ]
-    }
-    return [
-      raw || '我把这点变化意图递进后台了。',
-      '子代理会先翻一下对应的自我设定。',
-      '如果安全检查通过，它会写进你的专属分支。',
-      '这次变化会留下 before / after 版本记录。'
-    ]
-  }
-
-  if (toolName === 'memory.user_heartbeat') {
-    if (state === 'completed') {
-      return ['刚才值得留下的东西已经整理好了。']
-    }
-    if (state === 'failed') {
-      return ['这次记忆整理没成功，我先不硬塞进长期记忆。']
-    }
-    return [
-      raw || '我在整理刚才值得留下的东西。',
-      '我会把零散的话收成更稳的长期记忆。',
-      '不重要的细节会放过去，重要的关系线索会留下。'
-    ]
-  }
-
-  if (toolName === 'memory.qiming_global_heartbeat') {
-    if (state === 'completed') {
-      return ['启明自己的经验整理已经写入后台。']
-    }
-    return [
-      raw || '我在整理启明自己的经验。',
-      '我会先去掉身份信息，只留下陪伴方式。',
-      '这些经验会慢慢变成启明的全局元记忆。'
-    ]
-  }
-
-  if (toolName === 'server.write_file_patch') {
-    if (state === 'completed') return ['文件补丁已经写入，并留下了版本记录。']
-    if (state === 'failed') return ['这次文件补丁被后台拦下或执行失败了。']
-    return [
-      raw || '我在准备一个很小的文件补丁。',
-      '后台会先检查路径和权限。',
-      '写入前后都会留下版本记录。'
-    ]
-  }
-
-  if (toolName === 'server.run_command') {
-    if (state === 'completed') return ['后台命令已经执行完，结果也记录好了。']
-    if (state === 'failed' || state === 'rejected') return ['这条命令没有通过或执行失败，我不会继续硬跑。']
-    return [
-      raw || '我在请求后台执行一个受限命令。',
-      '命令会先经过安全过滤。',
-      '结果会被记录下来，再决定下一步。'
-    ]
-  }
-
-  if (toolName === 'context.retrieve' || toolName === 'server.read_file') {
-    if (state === 'completed') return ['我已经看完需要参考的内容了。']
-    return [
-      raw || '我先去看一眼需要参考的内容。',
-      '我会只取和这轮对话有关的部分。',
-      '看完再回来接着说。'
-    ]
-  }
-
-  return raw ? [raw] : []
-}
-
-const toolStatusText = (msg) => {
-  const statuses = msg?.toolStatuses || []
-  const messages = statuses.flatMap(status => toolStatusMessages(status)).filter(Boolean)
-  if (messages.length > 0) {
-    return messages.join('\n')
-  }
-  return msg?.uiStatus || ''
-}
-
-const compactStatusValue = (value) => String(value ?? '').trim()
-
-const compactStatusResult = (result = {}) => {
-  if (!result || typeof result !== 'object') return ''
-  const keys = [
-    'patch_id',
-    'job_id',
-    'version_id',
-    'target_module_id',
-    'target_file',
-    'operation',
-    'path',
-    'written_path',
-    'returncode',
-    'item_count',
-    'error',
-  ]
-  return keys
-    .filter(key => result[key] !== undefined && result[key] !== null && String(result[key]).trim() !== '')
-    .map(key => `${key}=${String(result[key]).trim()}`)
-    .join(' | ')
-}
-
-const toolStatusLine = (status) => {
-  const toolName = compactStatusValue(status?.tool_name) || 'unknown_tool'
-  const state = compactStatusValue(status?.status) || 'unknown'
-  const result = status?.result || {}
-  const id = compactStatusValue(result.patch_id || result.job_id || result.version_id)
-  const details = [
-    status?.ui_status,
-    status?.reason,
-    status?.skip_reason,
-    status?.error,
-  ]
-    .map(compactStatusValue)
-    .filter(Boolean)
-  const uniqueDetails = Array.from(new Set(details))
-  const resultText = compactStatusResult(result)
-
-  return [
-    id ? `${toolName} · ${state} · ${id}` : `${toolName} · ${state}`,
-    uniqueDetails.join(' | '),
-    resultText ? `result: ${resultText}` : '',
-  ].filter(Boolean).join(' | ')
-}
-
 const toolStatusLines = (msg) => {
   const statuses = msg?.toolStatuses || []
-  const lines = statuses.map(toolStatusLine).filter(Boolean)
-  if (lines.length > 0) {
-    return lines
+  const lines = statuses.flatMap(status => [status?.ui_status, status?.reason])
+    .map(value => String(value ?? '').trim())
+    .filter(Boolean)
+  const uniqueLines = Array.from(new Set(lines))
+  if (uniqueLines.length > 0) {
+    return uniqueLines
   }
-  return msg?.uiStatus ? [`ui_status · ${msg.uiStatus}`] : []
+  return msg?.uiStatus ? [msg.uiStatus] : []
 }
 
 const collectToolStatusRefs = () => {
@@ -890,6 +797,12 @@ const crisisHelpText = [
   '启明可以继续陪你说清下一步，但不能替代现实中的紧急帮助。',
 ].join('\n\n')
 
+const openSafetyHelp = async () => {
+  showSafetyHelp.value = true
+  await nextTick()
+  safetyHelpSheet.value?.focus()
+}
+
 const pushLocalAssistantMessage = (content) => {
   messages.value.push({
     id: generateId(),
@@ -903,7 +816,16 @@ const pushLocalAssistantMessage = (content) => {
   scrollToBottom()
 }
 
-const showCrisisHelp = () => pushLocalAssistantMessage(crisisHelpText)
+const copySafetyMessage = async () => {
+  const text = '我现在状态不太好，能不能来陪我一下，或者先给我打个电话？'
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success('求助消息已复制')
+  } catch {
+    inputMessage.value = text
+    toast.info('已放入输入框，你也可以发给身边的人')
+  }
+}
 
 const appendSafeFallback = (reason) => {
   pushLocalAssistantMessage(`${reason}，启明暂时无法连接服务器。\n\n${crisisHelpText}`)
@@ -2214,27 +2136,139 @@ onUnmounted(() => {
   line-height: 1.55;
 }
 
-.crisis-help-btn {
-  align-self: flex-start;
+.safety-help-btn,
+.safety-help-close {
+  width: 40px;
+  height: 40px;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  margin: 0 0 0.45rem 0.25rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid rgba(239, 68, 68, 0.48);
+  justify-content: center;
+  border: 1px solid rgba(66, 72, 84, 0.18);
   border-radius: 6px;
-  background: rgba(127, 29, 29, 0.22);
-  color: #fecaca;
-  font-size: 0.78rem;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.82);
+  color: #424854;
   cursor: pointer;
 }
 
-.crisis-help-btn:hover,
-.crisis-help-btn:focus-visible {
-  background: rgba(153, 27, 27, 0.4);
-  border-color: rgba(248, 113, 113, 0.75);
-  outline: none;
+.safety-help-btn:hover,
+.safety-help-btn:focus-visible,
+.safety-help-close:hover,
+.safety-help-close:focus-visible {
+  border-color: #c68b00;
+  color: #8a6000;
+  outline: 3px solid rgba(244, 165, 0, 0.22);
+}
+
+.safety-help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(20, 24, 31, 0.42);
+}
+
+.safety-help-sheet {
+  width: min(100%, 480px);
+  padding: 1.2rem;
+  border: 1px solid rgba(66, 72, 84, 0.16);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #20262e;
+  box-shadow: 0 18px 50px rgba(20, 24, 31, 0.24);
+}
+
+.safety-help-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.safety-help-kicker {
+  margin: 0 0 0.2rem;
+  color: #756237;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.safety-help-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.safety-help-intro,
+.safety-help-boundary {
+  margin: 0.9rem 0;
+  color: #535b66;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.safety-action {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d9dde3;
+  border-radius: 6px;
+  background: #f8f9fb;
+  color: #20262e;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.safety-action span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.safety-action small {
+  color: #646d78;
+  font-size: 0.76rem;
+}
+
+.safety-action:hover,
+.safety-action:focus-visible {
+  border-color: #c68b00;
+  background: #fffaf0;
+  outline: 3px solid rgba(244, 165, 0, 0.18);
+}
+
+.emergency-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.emergency-actions a {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 1px solid #b4232d;
+  border-radius: 6px;
+  background: #fff5f5;
+  color: #8e1821;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.emergency-actions a:hover,
+.emergency-actions a:focus-visible {
+  background: #ffe7e8;
+  outline: 3px solid rgba(180, 35, 45, 0.18);
 }
 
 .slide-up-enter-from, .slide-up-leave-to {

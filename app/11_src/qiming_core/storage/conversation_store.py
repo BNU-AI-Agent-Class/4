@@ -119,13 +119,20 @@ class ConversationStore:
             rows.extend(self.jsonl_store.read_all(path))
         return rows[-limit:]
 
-    def last_message_time(self, user_id: str, exclude_conversation_id: str | None = None) -> str | None:
+    def last_message_time(
+        self,
+        user_id: str,
+        exclude_conversation_id: str | None = None,
+        exclude_message_id: str | None = None,
+    ) -> str | None:
         latest: tuple[str, float] | None = None
         for path in self.list_conversation_paths(user_id):
             conversation_id = path.stem
             if exclude_conversation_id and conversation_id == exclude_conversation_id:
                 continue
             for row in self.jsonl_store.read_all(path):
+                if exclude_message_id and row.get("message_id") == exclude_message_id:
+                    continue
                 created_at = row.get("created_at")
                 parsed = parse_datetime(created_at if isinstance(created_at, str) else None)
                 if not parsed:

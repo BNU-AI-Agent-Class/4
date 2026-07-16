@@ -147,7 +147,12 @@
         "local_time_bucket",
         "turn_count",
         "time_since_last_chat",
-        "time_since_last_chat_human"
+        "time_since_last_chat_human",
+        "current_datetime_iso",
+        "current_date",
+        "current_time",
+        "current_weekday",
+        "last_chat_at_iso"
       ]
     },
     {
