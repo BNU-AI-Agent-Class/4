@@ -5,7 +5,7 @@
 请求：
 
 ```json
-{"username": "course_demo_2026", "password": "***"}
+{"username": "test", "password": "***"}
 ```
 
 成功返回普通用户身份和 bearer token。token 只保存在浏览器本地存储，不写进仓库或 PPT。

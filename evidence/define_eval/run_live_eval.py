@@ -8,7 +8,7 @@ import httpx
 
 
 BASE_URL = os.getenv("QIMING_EVAL_BASE_URL", "https://dream.qimingbot.com").rstrip("/")
-USERNAME = os.getenv("QIMING_DEMO_USERNAME", "course_demo_2026")
+USERNAME = os.getenv("QIMING_DEMO_USERNAME", "test")
 PASSWORD = os.getenv("QIMING_DEMO_PASSWORD", "")
 OUTPUT = Path(__file__).with_name("live_eval_raw.json")
 

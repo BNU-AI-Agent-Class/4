@@ -6,8 +6,8 @@
 
 - 用户端：[https://dream.qimingbot.com](https://dream.qimingbot.com)
 - 健康检查：[https://dream.qimingbot.com/api/health](https://dream.qimingbot.com/api/health)
-- 课程演示账号：`course_demo_2026`
-- 演示密码：`QimingDemo2026!`
+- 课程演示账号：`test`
+- 演示密码：`qiming2026`
 
 演示账号为普通用户，不包含管理员权限、API key 或服务器权限。
 
@@ -35,6 +35,7 @@
 ## 证据与汇报
 
 - [真实评估与部署证据](evidence/README.md)
+- [手机端演示录屏](evidence/deployment/qiming-agent-mobile-demo.mp4)
 - [技术与上线文档](docs/README.md)
 - [助教评分项与证据位置自查](docs/助教评分对照自查.md)
 - [课程汇报 PPT](presentation/README.md)
