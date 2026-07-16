@@ -23,5 +23,6 @@ async def chat(
         user_id=current_user.user_id,
         username=current_user.username,
         message=req.message,
+        image=req.image,
         conversation_id=req.conversation_id,
     )

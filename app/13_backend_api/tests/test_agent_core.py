@@ -12,8 +12,10 @@ from qiming_core.chat.context_budget import ContextBudget, ContextBudgetManager
 from qiming_core.chat.preset import PresetService
 from qiming_core.memory.heartbeat import HeartbeatService
 from qiming_core.model.json_repair import parse_c0_text
+from qiming_core.model.messages import attach_image_to_last_user_message, to_openai_compatible_messages
 from qiming_core.prompt.runtime_blocks import RuntimeContext, render_runtime_blocks
 from qiming_core.schemas.c0 import ToolCall
+from qiming_core.schemas.chat import ChatRequest
 from qiming_core.schemas.auth import CurrentUser
 from qiming_core.storage.conversation_store import ConversationStore
 from qiming_core.storage.prompt_patch_store import PromptPatchStore
@@ -37,6 +39,56 @@ class ScriptedModel:
         if not self.replies:
             raise AssertionError("ScriptedModel exhausted")
         return json.dumps(self.replies.pop(0), ensure_ascii=False)
+
+
+TINY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z7KsAAAAASUVORK5CYII="
+
+
+def test_chat_request_accepts_image_without_caption():
+    request = ChatRequest(message="", image=TINY_PNG)
+
+    assert request.message == ""
+    assert request.image == TINY_PNG
+
+
+def test_provider_adapter_translates_internal_image_attachment():
+    internal = attach_image_to_last_user_message(
+        [{"role": "system", "content": "system"}, {"role": "user", "content": "看看这张图"}],
+        TINY_PNG,
+    )
+
+    assert internal[-1]["attachments"][0]["source"]["data_url"] == TINY_PNG
+    translated = to_openai_compatible_messages(internal)
+    assert translated[-1]["content"][0] == {"type": "text", "text": "看看这张图"}
+    assert translated[-1]["content"][1]["type"] == "image_url"
+
+
+def test_chat_service_sends_and_persists_image(runtime_tmp):
+    model = ScriptedModel(
+        [
+            {
+                "schema_version": "qiming.c0.v1",
+                "final_reply_ready": True,
+                "response_mode": "final",
+                "reply": "我看到了。",
+                "segments": ["我看到了。"],
+                "state_update": {"relationship_stage_judge": "A", "safety_level": "green"},
+                "tool_calls": [],
+            }
+        ]
+    )
+    store = ConversationStore()
+    service = ChatService(conversation_store=store, model_client=model)
+
+    response = asyncio.run(
+        service.send_message(user_id="usr_image", username="tester", message="", image=TINY_PNG)
+    )
+
+    assert response.reply == "我看到了。"
+    assert model.calls[0][-1]["attachments"][0]["source"]["data_url"] == TINY_PNG
+    rows = store.read_messages("usr_image", response.conversation_id)
+    assert rows[0]["metadata"]["image"] == TINY_PNG
+    assert rows[0]["content"] == "我发来了一张图片，请结合图片内容回应。"
 
 
 def test_history_falls_back_to_current_users_latest_conversation(runtime_tmp):

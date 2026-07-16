@@ -13,6 +13,7 @@ from qiming_core.chat.crisis_guard import CrisisGuard
 from qiming_core.chat.preset import PresetService
 from qiming_core.config.settings import load_settings
 from qiming_core.model.json_repair import C0ParseResult, parse_c0_text
+from qiming_core.model.messages import ModelMessage, attach_image_to_last_user_message, message_text, to_openai_compatible_messages
 from qiming_core.model.openrouter_client import OpenRouterClient
 from qiming_core.prompt.builder import PromptPackageBuilder
 from qiming_core.prompt.runtime_blocks import RuntimeContext
@@ -26,13 +27,13 @@ from qiming_core.tools.broker import ToolBroker
 
 
 class ModelClient(Protocol):
-    async def chat(self, messages: list[dict[str, str]], *, call_context: dict[str, Any] | None = None) -> str:
+    async def chat(self, messages: list[ModelMessage], *, call_context: dict[str, Any] | None = None) -> str:
         ...
 
 
 class FakeModelClient:
-    async def chat(self, messages: list[dict[str, str]], *, call_context: dict[str, Any] | None = None) -> str:
-        user_message = messages[-1]["content"] if messages else ""
+    async def chat(self, messages: list[ModelMessage], *, call_context: dict[str, Any] | None = None) -> str:
+        user_message = message_text(messages[-1]) if messages else ""
         reply = f"我在。你刚才说“{user_message}”，我先陪你把这会儿放慢一点。"
         return json.dumps(
             {
@@ -76,11 +77,11 @@ class OpenRouterChatModelClient:
         self.client = client or OpenRouterClient()
         self.usage_store = usage_store or ModelUsageStore(self.client.settings.project_paths)
 
-    async def chat(self, messages: list[dict[str, str]], *, call_context: dict[str, Any] | None = None) -> str:
+    async def chat(self, messages: list[ModelMessage], *, call_context: dict[str, Any] | None = None) -> str:
         started = time.perf_counter()
         try:
             response = await self.client.chat(
-                messages=messages,
+                messages=to_openai_compatible_messages(messages),
                 temperature=0.7,
                 max_tokens=self.client.settings.model_max_output_tokens,
                 response_format={"type": "json_object"},
@@ -136,14 +137,17 @@ class ChatService:
         user_id: str,
         username: str,
         message: str,
+        image: str | None = None,
         conversation_id: str | None = None,
     ) -> ChatResponse:
+        message = message.strip() or "我发来了一张图片，请结合图片内容回应。"
         conversation_id = conversation_id or self.conversation_store.new_conversation_id()
         user_record = self.conversation_store.append_message(
             user_id=user_id,
             conversation_id=conversation_id,
             role="user",
             content=message,
+            metadata={"image": image} if image else None,
         )
 
         preset = self.preset_service.compute(
@@ -186,7 +190,7 @@ class ChatService:
             recent_messages=list(context_selection.messages),
         )
 
-        base_messages = [item.to_dict() for item in prompt_result.messages]
+        base_messages = attach_image_to_last_user_message([item.to_dict() for item in prompt_result.messages], image)
         crisis_assessment = self.crisis_guard.assess(message)
         if crisis_assessment.active:
             base_messages.insert(-1, {"role": "system", "content": self.crisis_guard.entry_instruction(crisis_assessment)})
@@ -243,7 +247,7 @@ class ChatService:
     async def _run_c1_tool_loop(
         self,
         *,
-        base_messages: list[dict[str, str]],
+        base_messages: list[ModelMessage],
         user_id: str,
         conversation_id: str,
         turn_id: str,
@@ -439,7 +443,7 @@ class ChatService:
     async def _force_final(
         self,
         *,
-        messages: list[dict[str, str]],
+        messages: list[ModelMessage],
         raw_text: str,
         tool_statuses: list[ToolStatus],
         last_relationship_stage: str,
@@ -469,7 +473,7 @@ class ChatService:
 
     async def _call_model(
         self,
-        messages: list[dict[str, str]],
+        messages: list[ModelMessage],
         *,
         user_id: str,
         conversation_id: str,

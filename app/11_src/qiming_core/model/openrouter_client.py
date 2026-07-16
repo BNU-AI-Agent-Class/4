@@ -53,7 +53,7 @@ class OpenRouterClient:
 
     async def chat(
         self,
-        messages: list[dict[str, str]],
+        messages: list[dict[str, Any]],
         *,
         temperature: float = 0.7,
         max_tokens: int | None = None,

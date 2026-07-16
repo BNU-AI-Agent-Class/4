@@ -22,6 +22,7 @@
           <ShieldAlertIcon class="safety-help-icon" :size="20" :stroke-width="2.25" aria-hidden="true" />
         </button>
         <button
+          v-if="SHOW_CHECKIN_ENTRY"
           class="checkin-btn"
           :class="{ active: canCheckin }"
           @click="openCheckin"
@@ -98,9 +99,15 @@
           <template v-else>
             <div class="message-body">
               <!-- 纯图片消息 - 无气泡直接展示（只有图片没有文字时显示） -->
-              <div v-if="msg.image && isValidImage(msg.image)" class="image-message">
-                <img :src="msg.image" @click="previewImage(msg.image)" />
-              </div>
+              <button
+                v-if="msg.image && isValidImage(msg.image)"
+                class="image-message"
+                type="button"
+                title="预览图片"
+                @click="previewImage(msg.image)"
+              >
+                <img :src="msg.image" alt="用户发送的图片" />
+              </button>
               <!-- 文字消息 - 不带图片 -->
               <div v-if="msg.content" class="message-content-wrapper user">
                 <MessageDecoration type="user" :size="30" class="bubble-decoration" />
@@ -151,6 +158,15 @@
           </g>
         </svg>
         <div class="divider-line"></div>
+      </div>
+      <div v-if="pendingImage" class="pending-image" aria-label="待发送图片">
+        <button class="pending-image-thumb" type="button" title="预览图片" @click="previewImage(pendingImage)">
+          <img :src="pendingImage" alt="待发送图片预览" />
+        </button>
+        <span>图片已就绪</span>
+        <button class="pending-image-remove" type="button" title="移除图片" aria-label="移除图片" @click="removePendingImage">
+          <XIcon :size="18" aria-hidden="true" />
+        </button>
       </div>
       <div class="input-container">
         <button class="icon-btn attach-btn" @click="triggerImageUpload" title="发送图片">
@@ -292,6 +308,10 @@ import { formatShanghaiChatTimestamp, getShanghaiHour, getShanghaiIsoTimestamp }
 defineOptions({ name: 'Chat' })
 
 const NOTICE_SYNC_KEY = 'smile-chat-notice-read-sync'
+const SHOW_CHECKIN_ENTRY = false
+const MAX_SOURCE_IMAGE_BYTES = 10 * 1024 * 1024
+const MAX_IMAGE_BYTES = 2_500_000
+const MAX_IMAGE_DIMENSION = 1600
 
 const router = useRouter()
 const user = ref(JSON.parse(localStorage.getItem('user') || '{}'))
@@ -309,6 +329,7 @@ const messagesContainer = ref(null)
 const inputElement = ref(null)
 const imageInput = ref(null)
 const previewImageUrl = ref(null)
+const pendingImage = ref(null)
 const textareaMaxHeight = 120
 let viewportResizeRaf = null
 
@@ -385,7 +406,7 @@ const mergePendingNotices = (notices) => {
 
 // 计算是否可以发送（loading时也可以发，用于中断当前请求）
 const canSend = computed(() => {
-  return inputMessage.value.trim().length > 0
+  return inputMessage.value.trim().length > 0 || Boolean(pendingImage.value)
 })
 
 // 根据时间显示问候语
@@ -564,27 +585,6 @@ const inferImageMimeFromBytes = (bytes) => {
   return ''
 }
 
-const inferImageMimeFromName = (name) => {
-  const filename = String(name || '').toLowerCase()
-  if (filename.endsWith('.png')) return 'image/png'
-  if (filename.endsWith('.jpg') || filename.endsWith('.jpeg')) return 'image/jpeg'
-  if (filename.endsWith('.gif')) return 'image/gif'
-  if (filename.endsWith('.bmp')) return 'image/bmp'
-  if (filename.endsWith('.webp')) return 'image/webp'
-  return ''
-}
-
-const arrayBufferToBase64 = (buffer) => {
-  const bytes = new Uint8Array(buffer)
-  const chunkSize = 0x8000
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const chunk = bytes.subarray(i, i + chunkSize)
-    binary += String.fromCharCode(...chunk)
-  }
-  return btoa(binary)
-}
-
 const normalizeImageDataUrl = (image) => {
   if (!image || typeof image !== 'string' || !image.startsWith('data:')) return image
   const commaIndex = image.indexOf(',')
@@ -613,22 +613,53 @@ const normalizeImageDataUrl = (image) => {
   return image
 }
 
+const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result || ''))
+  reader.onerror = () => reject(reader.error || new Error('图片读取失败'))
+  reader.readAsDataURL(blob)
+})
+
+const loadLocalImage = (file) => new Promise((resolve, reject) => {
+  const objectUrl = URL.createObjectURL(file)
+  const image = new Image()
+  image.onload = () => {
+    URL.revokeObjectURL(objectUrl)
+    resolve(image)
+  }
+  image.onerror = () => {
+    URL.revokeObjectURL(objectUrl)
+    reject(new Error('浏览器无法解码这张图片'))
+  }
+  image.src = objectUrl
+})
+
+const canvasToBlob = (canvas, type, quality) => new Promise((resolve, reject) => {
+  canvas.toBlob(blob => {
+    if (blob) resolve(blob)
+    else reject(new Error('图片压缩失败'))
+  }, type, quality)
+})
+
 const buildImageDataUrl = async (file) => {
-  const buffer = await file.arrayBuffer()
-  const bytes = new Uint8Array(buffer)
-  const mime = (
-    (() => {
-      const normalized = normalizeImageMime(file.type)
-      if (normalized && normalized !== 'application/octet-stream' && normalized.startsWith('image/')) {
-        return normalized
-      }
-      return ''
-    })() ||
-    inferImageMimeFromBytes(bytes) ||
-    inferImageMimeFromName(file.name) ||
-    'image/jpeg'
-  )
-  return `data:${mime};base64,${arrayBufferToBase64(buffer)}`
+  const image = await loadLocalImage(file)
+  const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+  const context = canvas.getContext('2d', { alpha: true })
+  if (!context) throw new Error('浏览器无法处理这张图片')
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+
+  let blob = null
+  for (const quality of [0.86, 0.72, 0.58]) {
+    blob = await canvasToBlob(canvas, 'image/webp', quality)
+    if (blob.size <= MAX_IMAGE_BYTES) break
+  }
+  if (!blob || blob.size > MAX_IMAGE_BYTES) {
+    throw new Error('图片压缩后仍然过大，请换一张尺寸更小的图片')
+  }
+  return blobToDataUrl(blob)
 }
 
 // 加载聊天历史
@@ -644,14 +675,16 @@ const loadHistory = async () => {
 }
 
 // 发送消息（核心逻辑）
-const sendMessage = async (imageBase64 = null) => {
+const sendMessage = async () => {
   const textContent = inputMessage.value.trim()
+  const imageBase64 = pendingImage.value
   
   // 如果没有内容和图片，直接返回
   if (!textContent && !imageBase64) return
   
   // 清空输入
   inputMessage.value = ''
+  pendingImage.value = null
   nextTick(() => resetTextareaHeight())
   
   // 添加用户消息（无论什么状态都先添加）
@@ -883,14 +916,16 @@ const handleImageSelect = async (event) => {
   if (!file) return
   
   // 检查文件大小
-  if (file.size > 10 * 1024 * 1024) {
+  if (file.size > MAX_SOURCE_IMAGE_BYTES) {
     toast.error('图片大小不能超过10MB')
+    event.target.value = ''
     return
   }
   
   try {
     const base64 = await buildImageDataUrl(file)
-    await sendMessage(base64)
+    pendingImage.value = base64
+    nextTick(() => inputElement.value?.focus())
   } catch (err) {
     console.error('图片读取失败:', err)
     toast.error('图片读取失败，请重试')
@@ -898,6 +933,11 @@ const handleImageSelect = async (event) => {
   
   // 清空input
   event.target.value = ''
+}
+
+const removePendingImage = () => {
+  pendingImage.value = null
+  if (imageInput.value) imageInput.value.value = ''
 }
 
 // 预览图片
@@ -1659,6 +1699,9 @@ onUnmounted(() => {
 
 /* 图片消息 - 无气泡直接展示 */
 .image-message {
+  display: block;
+  padding: 0;
+  border: 0;
   max-width: 300px;
   border-radius: 12px;
   overflow: hidden;
@@ -1975,6 +2018,61 @@ onUnmounted(() => {
 @keyframes starFloat {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
+}
+
+.pending-image {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 58px;
+  margin: 0 0 0.65rem 0.35rem;
+  padding: 6px 8px 6px 6px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.14);
+  color: #222;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.pending-image-thumb {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: #f2f2f2;
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+.pending-image-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.pending-image-remove {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #555;
+  cursor: pointer;
+}
+
+.pending-image-remove:hover {
+  background: #f0f0f0;
+  color: #111;
 }
 
 .input-container {

@@ -45,9 +45,10 @@ const lastUserMessage = (messages = []) => {
   return null
 }
 
-const messagePayload = (content, conversationId = getActiveConversationId()) => ({
-  message: content || '我在。',
+const messagePayload = (content, conversationId = getActiveConversationId(), image = null) => ({
+  message: content || (image ? '' : '我在。'),
   conversation_id: conversationId,
+  image,
 })
 
 export const authAPI = {
@@ -78,7 +79,7 @@ export const chatAPI = {
   sendMessageWithContext: async (messages, options = {}) => {
     const latest = lastUserMessage(messages)
     const content = latest?.content || (latest?.image ? '我刚发来了一张图片。' : '')
-    const response = await client.post('/chat', messagePayload(content), options)
+    const response = await client.post('/chat', messagePayload(content, getActiveConversationId(), latest?.image || null), options)
     return rememberConversationId(response)
   },
   

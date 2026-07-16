@@ -36,15 +36,13 @@ class LegacySimpleChatRequest(BaseModel):
     conversation_id: str | None = None
 
 
-def _last_user_content(messages: list[LegacyMessage]) -> str:
+def _last_user_message(messages: list[LegacyMessage]) -> tuple[str, str | None]:
     for message in reversed(messages):
         if message.role == "user":
             content = message.content.strip()
-            if content:
-                return content
-            if message.image:
-                return "我刚发来了一张图片。当前原型还不能直接看图，你可以先把图里最想让我注意的地方说给我。"
-    return ""
+            if content or message.image:
+                return content, message.image
+    return "", None
 
 
 @router.get("/auth/invite_code_status")
@@ -82,11 +80,12 @@ async def legacy_send_with_context(
     current_user: CurrentUser = Depends(get_current_user),
     chat_service: ChatService = Depends(get_chat_service),
 ) -> Any:
-    message = _last_user_content(req.messages) or "我在。"
+    message, image = _last_user_message(req.messages)
     return await chat_service.send_message(
         user_id=current_user.user_id,
         username=current_user.username,
-        message=message,
+        message=message or ("我发来了一张图片，请结合图片内容回应。" if image else "我在。"),
+        image=image,
         conversation_id=req.conversation_id,
     )
 

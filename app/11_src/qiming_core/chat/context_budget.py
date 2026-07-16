@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import unicodedata
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from qiming_core.config.settings import Settings
 
@@ -78,10 +79,11 @@ class TokenEstimator:
         estimate = cjk * 1.15 + ascii_chars / 3.2 + other * 1.1 + text.count("\n") * 0.25
         return max(1, math.ceil(estimate))
 
-    def message_tokens(self, message: dict[str, str]) -> int:
-        return 5 + self.text_tokens(str(message.get("role") or "")) + self.text_tokens(str(message.get("content") or ""))
+    def message_tokens(self, message: dict[str, Any]) -> int:
+        attachment_reserve = 1_800 * len(message.get("attachments") or [])
+        return 5 + self.text_tokens(str(message.get("role") or "")) + self.text_tokens(str(message.get("content") or "")) + attachment_reserve
 
-    def messages_tokens(self, messages: list[dict[str, str]] | tuple[dict[str, str], ...]) -> int:
+    def messages_tokens(self, messages: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> int:
         return 3 + sum(self.message_tokens(message) for message in messages)
 
 
