@@ -5,16 +5,38 @@ import client from './client'
 import axios from 'axios'
 import { API_BASE_URL } from './client'
 
-const ACTIVE_CONVERSATION_KEY = 'qiming_active_conversation_id'
+const LEGACY_ACTIVE_CONVERSATION_KEY = 'qiming_active_conversation_id'
+const ACTIVE_CONVERSATION_PREFIX = 'qiming_active_conversation_id'
 
-const getActiveConversationId = () => localStorage.getItem(ACTIVE_CONVERSATION_KEY) || null
+const getCurrentUserScope = () => {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || '{}')
+    return String(user.id || user.username || '').trim()
+  } catch {
+    return ''
+  }
+}
+
+const getActiveConversationKey = () => {
+  const userScope = getCurrentUserScope()
+  return userScope ? `${ACTIVE_CONVERSATION_PREFIX}:${userScope}` : null
+}
+
+const getActiveConversationId = () => {
+  const key = getActiveConversationKey()
+  return key ? localStorage.getItem(key) || null : null
+}
 
 const rememberConversationId = (response) => {
-  if (response?.conversation_id) {
-    localStorage.setItem(ACTIVE_CONVERSATION_KEY, response.conversation_id)
+  const key = getActiveConversationKey()
+  if (key && response?.conversation_id) {
+    localStorage.setItem(key, response.conversation_id)
   }
   return response
 }
+
+// The old unscoped key could point one account at another account's conversation.
+localStorage.removeItem(LEGACY_ACTIVE_CONVERSATION_KEY)
 
 const lastUserMessage = (messages = []) => {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -77,7 +99,10 @@ export const chatAPI = {
   },
 
   // 新开一段会话，给后续“换话题/新聊天”按钮预留
-  resetConversation: () => localStorage.removeItem(ACTIVE_CONVERSATION_KEY)
+  resetConversation: () => {
+    const key = getActiveConversationKey()
+    if (key) localStorage.removeItem(key)
+  }
 }
 
 

@@ -16,9 +16,7 @@ onMounted(() => {
 <template>
   <div id="app">
     <RouterView v-slot="{ Component, route }">
-      <KeepAlive include="Chat">
-        <component :is="Component" :key="route.path" />
-      </KeepAlive>
+      <component :is="Component" :key="route.path" />
     </RouterView>
     <Toast ref="toastRef" />
   </div>

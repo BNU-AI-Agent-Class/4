@@ -40,7 +40,7 @@ client.interceptors.response.use(
       // Token过期或无效，清除并跳转登录
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      window.location.href = '/login'
+      window.location.replace('/login')
     }
     return Promise.reject(error)
   }

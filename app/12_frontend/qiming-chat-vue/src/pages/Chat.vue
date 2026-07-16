@@ -635,9 +635,8 @@ const buildImageDataUrl = async (file) => {
 const loadHistory = async () => {
   try {
     const response = await chatAPI.getHistory(100)
-    if (response.history && response.history.length > 0) {
-      messages.value = response.history.flatMap(msg => expandHistoryMessage(msg))
-    }
+    const history = Array.isArray(response.history) ? response.history : []
+    messages.value = history.flatMap(msg => expandHistoryMessage(msg))
     scrollToBottom()
   } catch (err) {
     console.error('加载历史失败:', err)
@@ -1085,9 +1084,13 @@ const logout = async () => {
   })
   
   if (confirmed) {
+    if (currentAbortController) {
+      currentAbortController.abort()
+      currentAbortController = null
+    }
     localStorage.removeItem('token')
     localStorage.removeItem('user')
-    router.push('/login')
+    router.replace('/login')
   }
 }
 

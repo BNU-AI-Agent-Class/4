@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import asyncio
 
+from fastapi.testclient import TestClient
+
+from app.main import app
 from qiming_core.chat.service import ChatService
 from qiming_core.chat.crisis_guard import CrisisGuard
 from qiming_core.chat.context_budget import ContextBudget, ContextBudgetManager
@@ -11,6 +14,7 @@ from qiming_core.memory.heartbeat import HeartbeatService
 from qiming_core.model.json_repair import parse_c0_text
 from qiming_core.prompt.runtime_blocks import RuntimeContext, render_runtime_blocks
 from qiming_core.schemas.c0 import ToolCall
+from qiming_core.schemas.auth import CurrentUser
 from qiming_core.storage.conversation_store import ConversationStore
 from qiming_core.storage.prompt_patch_store import PromptPatchStore
 from qiming_core.storage.model_usage_store import ModelUsageStore
@@ -20,6 +24,7 @@ from qiming_core.tools.executors import ToolExecutors
 from qiming_core.tools.broker import ToolBroker
 from qiming_core.tools.registry import ToolRegistry
 from qiming_core.tools.executors import ToolExecutionError
+from app.routes.compat import legacy_history
 
 
 class ScriptedModel:
@@ -32,6 +37,43 @@ class ScriptedModel:
         if not self.replies:
             raise AssertionError("ScriptedModel exhausted")
         return json.dumps(self.replies.pop(0), ensure_ascii=False)
+
+
+def test_history_falls_back_to_current_users_latest_conversation(runtime_tmp):
+    store = ConversationStore()
+    store.append_message(
+        user_id="usr_owner",
+        conversation_id="conv_owner",
+        role="user",
+        content="owner history",
+    )
+    store.append_message(
+        user_id="usr_other",
+        conversation_id="conv_other",
+        role="user",
+        content="other history",
+    )
+    service = ChatService(conversation_store=store, model_client=ScriptedModel([]))
+
+    result = asyncio.run(
+        legacy_history(
+            limit=100,
+            conversation_id="conv_other",
+            current_user=CurrentUser(user_id="usr_owner", username="owner"),
+            chat_service=service,
+        )
+    )
+
+    assert result["conversation_id"] == "conv_owner"
+    assert [item["content"] for item in result["history"]] == ["owner history"]
+
+
+def test_api_responses_disable_browser_and_proxy_caching():
+    response = TestClient(app).get("/api/health")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store, private"
+    assert response.headers["pragma"] == "no-cache"
 
 
 def test_crisis_guard_overrides_immediate_self_harm_reply():

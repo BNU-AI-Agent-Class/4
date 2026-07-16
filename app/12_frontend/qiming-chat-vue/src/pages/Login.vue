@@ -68,7 +68,7 @@ const handleLogin = async () => {
       username: response.username
     }))
     
-    router.push('/chat')
+    router.replace('/chat')
   } catch (err) {
     error.value = err.response?.data?.detail || '登录失败，请检查用户名和密码'
   } finally {

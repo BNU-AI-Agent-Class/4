@@ -113,10 +113,13 @@ async def legacy_history(
     chat_service: ChatService = Depends(get_chat_service),
 ) -> dict[str, Any]:
     store = chat_service.conversation_store
-    selected_conversation_id = conversation_id
-    if not selected_conversation_id:
-        paths = store.list_conversation_paths(current_user.user_id)
-        selected_conversation_id = paths[-1].stem if paths else None
+    paths = store.list_conversation_paths(current_user.user_id)
+    available_conversation_ids = {path.stem for path in paths}
+    selected_conversation_id = (
+        conversation_id
+        if conversation_id in available_conversation_ids
+        else (paths[-1].stem if paths else None)
+    )
 
     rows: list[dict[str, Any]] = []
     if selected_conversation_id:

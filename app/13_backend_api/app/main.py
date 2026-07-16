@@ -1,7 +1,7 @@
 """FastAPI entrypoint for Qiming Agent Core."""
 
 try:
-    from fastapi import FastAPI
+    from fastapi import FastAPI, Request
 except Exception:  # pragma: no cover - allows early skeleton import without deps installed
     FastAPI = None  # type: ignore
 
@@ -24,6 +24,14 @@ if FastAPI is not None:
         from app.routes import debug
 
         app.include_router(debug.router)
+
+    @app.middleware("http")
+    async def prevent_api_response_caching(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store, private"
+            response.headers["Pragma"] = "no-cache"
+        return response
 
     @app.get("/api/health")
     async def health() -> dict[str, str]:

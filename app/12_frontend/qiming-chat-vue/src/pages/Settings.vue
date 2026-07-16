@@ -176,8 +176,7 @@ const logout = async () => {
   if (confirmed) {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
-    localStorage.removeItem('chat_messages')
-    router.push('/login')
+    router.replace('/login')
   }
 }
 
