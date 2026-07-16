@@ -19,7 +19,7 @@
           aria-label="打开安全与帮助"
           @click="openSafetyHelp"
         >
-          <ShieldAlertIcon :size="19" aria-hidden="true" />
+          <ShieldAlertIcon class="safety-help-icon" :size="20" :stroke-width="2.25" aria-hidden="true" />
         </button>
         <button
           class="checkin-btn"
@@ -2157,6 +2157,25 @@ onUnmounted(() => {
   border-color: #c68b00;
   color: #8a6000;
   outline: 3px solid rgba(244, 165, 0, 0.22);
+}
+
+.safety-help-btn {
+  flex: 0 0 40px;
+  border-color: rgba(32, 38, 46, 0.38);
+  background: rgba(255, 255, 255, 0.62);
+  color: #20262e;
+}
+
+.safety-help-btn .safety-help-icon {
+  flex: 0 0 20px;
+  width: 20px !important;
+  min-width: 20px;
+  height: 20px !important;
+  display: block;
+  color: #20262e;
+  stroke: #20262e !important;
+  fill: none;
+  opacity: 1;
 }
 
 .safety-help-overlay {
