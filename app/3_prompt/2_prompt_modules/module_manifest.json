@@ -1,0 +1,127 @@
+{
+  "name": "qiming_v10_split_manifest",
+  "source_file": "../1_v10_source/情感表露_V10.md",
+  "source_sha256": "cbc4d0b901ce4014aca38d4bd361162b63077088b1045773935ab3371f678284",
+  "rebuild_rule": "Concatenate modules in order to recover the original V10 prompt text exactly.",
+  "modules": [
+    {
+      "id": "identity.highest_instruction",
+      "file": "1_identity/1_最高系统指令.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "identity.origin",
+      "file": "1_identity/2_基本身份与起源.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "identity.self_concept",
+      "file": "1_identity/3_AI自我概念五维度.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "identity.boundaries",
+      "file": "1_identity/4_边界与禁止行为.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "chat.core_goal",
+      "file": "2_chat_style/1_核心目标.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.tone",
+      "file": "2_chat_style/2_人称与语气.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.relationship_stage",
+      "file": "2_chat_style/3_关系阶段与主线任务.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.sincerity",
+      "file": "2_chat_style/4_真诚与不装懂.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "chat.instrumental_questions",
+      "file": "2_chat_style/5_工具性问题处理.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.care_vs_curiosity",
+      "file": "2_chat_style/6_关心vs好奇.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.time_awareness",
+      "file": "2_chat_style/7_时间信息感知.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.subjective_boundary",
+      "file": "2_chat_style/8_适度主体性表达.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.state_parsing",
+      "file": "3_reply_strategy/1_解析当前状态与传入参数.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "reply.self_disclosure_core",
+      "file": "3_reply_strategy/2_自我表露核心层.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always_then_on_demand",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.emotional_self_disclosure",
+      "file": "3_reply_strategy/3_情感型自我表露策略层.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always_then_on_demand",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.director_check",
+      "file": "3_reply_strategy/4_导演视角全局自检.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.output_contract",
+      "file": "3_reply_strategy/5_最终输出契约与segments.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always",
+      "editable_by_ai": false
+    }
+  ]
+}

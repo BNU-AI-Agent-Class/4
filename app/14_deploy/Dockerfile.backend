@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/11_src:/app/13_backend_api
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY 11_src ./11_src
+COPY 13_backend_api ./13_backend_api
+COPY 3_prompt ./3_prompt
+COPY 4_model_config/.env.example ./4_model_config/.env.example
+
+RUN pip install --no-cache-dir -e .
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--app-dir", "/app/13_backend_api", "--host", "0.0.0.0", "--port", "8000"]

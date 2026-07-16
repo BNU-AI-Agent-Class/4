@@ -1,0 +1,23 @@
+[Unit]
+Description=Qiming Agent Core FastAPI backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/srv/qiming-agent-core/app/4_model_config/.env
+Type=simple
+User=qiming
+Group=qiming
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/srv/qiming-agent-core/app
+Environment=PYTHONPATH=/srv/qiming-agent-core/app/11_src:/srv/qiming-agent-core/app/13_backend_api
+Environment=QIMING_PROJECT_ROOT=/srv/qiming-agent-core/app
+Environment=QIMING_DATA_ROOT=/srv/qiming-agent-core/data
+Environment=QIMING_ENV=production
+Environment=QIMING_ADMIN_USERNAMES=叶舟夜渡
+ExecStart=/srv/qiming-agent-core/venv/bin/python -m uvicorn app.main:app --app-dir /srv/qiming-agent-core/app/13_backend_api --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

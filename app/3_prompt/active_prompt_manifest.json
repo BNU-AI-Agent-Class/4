@@ -1,0 +1,189 @@
+{
+  "name": "qiming_agent_core_active_manifest",
+  "version": "0.1.0",
+  "description": "Runtime prompt package for Qiming Agent Core MVP. This is the manifest the backend should use when assembling prompts for chat.",
+  "base_dir": "2_prompt_modules",
+  "notes": [
+    "The original V10 split manifest is kept for source reconstruction and rollback.",
+    "This active manifest intentionally does not load 1_identity/1_最高系统指令.md.",
+    "This active manifest intentionally does not load 3_reply_strategy/5_最终输出契约与segments.md because C0 JSON protocol supersedes it.",
+    "Prompt self-modification is represented as prompt_patch_request in C0 and consumed by a background prompt patch worker into per-user prompt_branch overlays."
+  ],
+  "static_modules": [
+    {
+      "id": "runtime.c0_json_tool_protocol",
+      "file": "0_runtime_protocol/1_C0_JSON输出与工具调用协议.md",
+      "layer": "P0_runtime_protocol",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "identity.agent_self_iteration_and_map",
+      "file": "1_identity/0_启明Agent自我迭代与地图说明.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "identity.origin",
+      "file": "1_identity/2_基本身份与起源.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "identity.self_concept",
+      "file": "1_identity/3_AI自我概念五维度.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "identity.boundaries",
+      "file": "1_identity/4_边界与禁止行为.md",
+      "layer": "P1_core_identity",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "chat.core_goal",
+      "file": "2_chat_style/1_核心目标.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.tone",
+      "file": "2_chat_style/2_人称与语气.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.relationship_stage",
+      "file": "2_chat_style/3_关系阶段与主线任务.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.sincerity",
+      "file": "2_chat_style/4_真诚与不装懂.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "chat.instrumental_questions",
+      "file": "2_chat_style/5_工具性问题处理.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.care_vs_curiosity",
+      "file": "2_chat_style/6_关心vs好奇.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.time_awareness",
+      "file": "2_chat_style/7_时间信息感知.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "chat.subjective_boundary",
+      "file": "2_chat_style/8_适度主体性表达.md",
+      "layer": "P2_chat_style",
+      "load_policy": "always",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.state_parsing",
+      "file": "3_reply_strategy/1_解析当前状态与传入参数.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always",
+      "editable_by_ai": false
+    },
+    {
+      "id": "reply.self_disclosure_core",
+      "file": "3_reply_strategy/2_自我表露核心层.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always_then_on_demand",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.emotional_self_disclosure",
+      "file": "3_reply_strategy/3_情感型自我表露策略层.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always_then_on_demand",
+      "editable_by_ai": true
+    },
+    {
+      "id": "reply.director_check",
+      "file": "3_reply_strategy/4_导演视角全局自检.md",
+      "layer": "P3_reply_strategy",
+      "load_policy": "always",
+      "editable_by_ai": true
+    }
+  ],
+  "runtime_blocks": [
+    {
+      "id": "runtime.current_user",
+      "source": "auth/session",
+      "required": true
+    },
+    {
+      "id": "runtime.preset",
+      "source": "backend/calculated_preset",
+      "required": true,
+      "fields": [
+        "recent_self_disclosure_rate",
+        "last_relationship_stage",
+        "conversation_duration_min",
+        "local_time_bucket",
+        "turn_count",
+        "time_since_last_chat",
+        "time_since_last_chat_human"
+      ]
+    },
+    {
+      "id": "runtime.user_memory",
+      "source": "storage/users/{user_id}/memory",
+      "required": false
+    },
+    {
+      "id": "runtime.qiming_global_memory",
+      "source": "storage/ai_global/qiming_meta_memory",
+      "required": false
+    },
+    {
+      "id": "runtime.qiming_home_index",
+      "source": "storage/ai_global/qiming_home_index",
+      "required": false
+    },
+    {
+      "id": "runtime.available_tools",
+      "source": "backend/tool_registry",
+      "required": true
+    },
+    {
+      "id": "runtime.prompt_version_state",
+      "source": "storage/users/{user_id}/prompt_branch/version_state",
+      "required": false
+    },
+    {
+      "id": "runtime.recent_messages",
+      "source": "storage/users/{user_id}/conversations/{conversation_id}",
+      "required": true
+    },
+    {
+      "id": "runtime.current_user_message",
+      "source": "request/message",
+      "required": true
+    }
+  ]
+}

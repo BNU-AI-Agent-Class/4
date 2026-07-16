@@ -1,0 +1,10 @@
+.git
+.venv
+__pycache__
+*.pyc
+12_frontend/qiming-chat/node_modules
+12_frontend/qiming-chat/dist
+15_data_runtime/users
+15_data_runtime/logs
+15_data_runtime/queues
+4_model_config/.env

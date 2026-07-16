@@ -1,0 +1,11 @@
+[Unit]
+Description=Process Qiming async tool jobs every minute
+
+[Timer]
+OnBootSec=30
+OnUnitActiveSec=60
+Persistent=true
+Unit=qiming-tool-worker.service
+
+[Install]
+WantedBy=timers.target

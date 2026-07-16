@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Qiming heartbeat every day
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+Unit=qiming-heartbeat.service
+
+[Install]
+WantedBy=timers.target

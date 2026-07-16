@@ -1,0 +1,40 @@
+# Merge this host block into the existing server Caddyfile.
+# The current server already uses :80 and keeps :443 for Xray Reality.
+# Recommended first launch: enable Cloudflare proxy for dream.qimingbot.com,
+# let Cloudflare terminate HTTPS, and let origin traffic come back to Caddy on 80.
+
+dream.qimingbot.com:80 {
+    root * /srv/qiming-agent-core/frontend-dist
+    encode gzip zstd
+
+    redir /admin /admin/
+
+    handle_path /admin/* {
+        root * /srv/qiming-agent-core/admin-dist
+        try_files {path} /index.html
+        file_server
+    }
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}
+
+admin.dream.qimingbot.com:80 {
+    root * /srv/qiming-agent-core/admin-dist
+    encode gzip zstd
+
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle {
+        try_files {path} /index.html
+        file_server
+    }
+}

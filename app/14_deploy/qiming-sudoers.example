@@ -1,0 +1,2 @@
+# Qiming may restart its own application workers after a versioned source edit.
+qiming ALL=(root) NOPASSWD: /usr/bin/systemctl restart qiming-agent-core, /usr/bin/systemctl restart qiming-tool-worker, /usr/bin/systemctl restart qiming-prompt-patch-worker, /usr/bin/systemctl restart qiming-heartbeat

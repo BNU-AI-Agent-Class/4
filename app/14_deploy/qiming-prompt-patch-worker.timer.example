@@ -1,0 +1,11 @@
+[Unit]
+Description=Process Qiming prompt patch requests every minute
+
+[Timer]
+OnBootSec=45
+OnUnitActiveSec=60
+Persistent=true
+Unit=qiming-prompt-patch-worker.service
+
+[Install]
+WantedBy=timers.target

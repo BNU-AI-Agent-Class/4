@@ -1,0 +1,16 @@
+# 证据索引
+
+## DEFINE 与 Eval
+
+- `define_eval/live_eval_before_crisis_guard.json`：安全补丁前的 13 条线上原始结果。
+- `define_eval/live_eval_raw.json`：安全补丁后的同集线上结果。
+- `define_eval/run_live_eval.py`：可复现实测的脚本。
+
+## 部署与实现
+
+- `deployment/backend_tests.txt`：23 项后端测试结果。
+- `deployment/crisis-help-desktop.png`：桌面端紧急求助入口。
+- `deployment/crisis-help-mobile.png`：移动端 390×844 验收。
+- `deployment/crisis_guard.py`：本轮新增护栏的独立证据副本；正式源码见 `../app/11_src/qiming_core/chat/crisis_guard.py`。
+
+研究资料没有上传。第一版 177 份去标识化摘要只用于需求分析；当前版本结果以这里的线上响应、自动化测试和人工复核为准。

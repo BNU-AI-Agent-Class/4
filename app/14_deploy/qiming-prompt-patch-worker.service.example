@@ -1,0 +1,13 @@
+[Unit]
+Description=Process queued Qiming prompt patch requests once
+
+[Service]
+EnvironmentFile=/srv/qiming-agent-core/app/4_model_config/.env
+Type=oneshot
+User=qiming
+Group=qiming
+WorkingDirectory=/srv/qiming-agent-core/app
+Environment=PYTHONPATH=/srv/qiming-agent-core/app/11_src
+Environment=QIMING_PROJECT_ROOT=/srv/qiming-agent-core/app
+Environment=QIMING_DATA_ROOT=/srv/qiming-agent-core/data
+ExecStart=/srv/qiming-agent-core/venv/bin/python -m qiming_core.prompt.patch_worker --limit 10
